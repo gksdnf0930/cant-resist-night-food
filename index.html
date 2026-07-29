@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>야식메뉴 추천 룰렛</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
+    background: linear-gradient(135deg, #fff7ed, #fef2f2 50%, #f5f3ff);
+    color: #292524;
+  }
+
+  .app {
+    width: min(1180px, 94vw);
+    margin: 0 auto;
+    padding: 34px 0 45px;
+  }
+
+  h1 {
+    text-align: center;
+    margin: 0 0 28px;
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 900;
+    letter-spacing: -1.5px;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 290px 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+
+  .panel, .roulette-card {
+    background: rgba(255,255,255,.9);
+    border: 1px solid #e7e5e4;
+    border-radius: 24px;
+    box-shadow: 0 16px 45px rgba(41,37,36,.08);
+  }
+
+  .panel {
+    padding: 22px;
+  }
+
+  .panel h2 {
+    margin: 0 0 16px;
+    font-size: 20px;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  #menuInput {
+    min-width: 0;
+    flex: 1;
+    border: 1px solid #d6d3d1;
+    border-radius: 12px;
+    padding: 12px 13px;
+    font-size: 15px;
+    outline: none;
+  }
+
+  #menuInput:focus {
+    border-color: #f97316;
+    box-shadow: 0 0 0 3px rgba(249,115,22,.12);
+  }
+
+  #addBtn {
+    border: 0;
+    border-radius: 12px;
+    padding: 0 15px;
+    background: #f97316;
+    color: white;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  #addBtn:hover { background: #ea580c; }
+
+  .count {
+    color: #78716c;
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+
+  .menu-grid {
+    display: grid;
+    gap: 8px;
+    max-height: 430px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+
+  .menu-item {
+    display: grid;
+    grid-template-columns: 1fr 32px;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 8px 9px 12px;
+    border: 1px solid #e7e5e4;
+    border-radius: 12px;
+    background: #fafaf9;
+    min-height: 44px;
+  }
+
+  .menu-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+
+  .delete-btn {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #a8a29e;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .delete-btn:hover {
+    background: #fee2e2;
+    color: #dc2626;
+  }
+
+  .empty {
+    color: #a8a29e;
+    text-align: center;
+    padding: 25px 8px;
+    font-size: 14px;
+  }
+
+  .roulette-card {
+    padding: 28px 30px 30px;
+    text-align: center;
+  }
+
+  .wheel-wrap {
+    position: relative;
+    width: min(560px, 100%);
+    aspect-ratio: 1;
+    margin: 4px auto 26px;
+  }
+
+  #wheel {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(0 12px 15px rgba(41,37,36,.14));
+  }
+
+  .pointer {
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 17px solid transparent;
+    border-right: 17px solid transparent;
+    border-top: 0;
+    border-bottom: 34px solid #292524;
+    z-index: 5;
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,.18));
+  }
+
+  .pointer::after {
+    content: "";
+    position: absolute;
+    left: -8px;
+    top: 2px;
+    width: 16px;
+    height: 16px;
+    background: #292524;
+    border-radius: 50%;
+  }
+
+  #spinBtn {
+    border: 0;
+    border-radius: 16px;
+    padding: 16px 45px;
+    background: #7c3aed;
+    color: white;
+    font-size: 19px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 8px 18px rgba(124,58,237,.25);
+    transition: transform .15s, background .15s;
+  }
+
+  #spinBtn:hover:not(:disabled) {
+    background: #6d28d9;
+    transform: translateY(-2px);
+  }
+
+  #spinBtn:disabled {
+    background: #c4b5fd;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .hint {
+    margin: 13px 0 0;
+    color: #78716c;
+    font-size: 13px;
+  }
+
+  .result-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(28,25,23,.62);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+    backdrop-filter: blur(5px);
+  }
+
+  .result-overlay.show { display: flex; }
+
+  .result-modal {
+    width: min(650px, 94vw);
+    background: white;
+    border-radius: 30px;
+    padding: 48px 35px 38px;
+    text-align: center;
+    box-shadow: 0 25px 80px rgba(0,0,0,.25);
+    animation: pop .3s ease-out;
+  }
+
+  @keyframes pop {
+    from { opacity: 0; transform: scale(.85); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .result-label {
+    color: #f97316;
+    font-size: 17px;
+    font-weight: 800;
+    margin-bottom: 15px;
+  }
+
+  #resultMenu {
+    margin: 0 0 32px;
+    font-size: clamp(38px, 8vw, 70px);
+    line-height: 1.1;
+    font-weight: 950;
+    letter-spacing: -2px;
+    word-break: keep-all;
+  }
+
+  #againBtn {
+    border: 0;
+    border-radius: 15px;
+    padding: 14px 38px;
+    background: #292524;
+    color: white;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  #againBtn:hover { background: #44403c; }
+
+  @media (max-width: 820px) {
+    .layout { grid-template-columns: 1fr; }
+    .panel { order: 2; }
+    .roulette-card { order: 1; }
+    .menu-grid { max-height: 260px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🍜 야식메뉴 추천</h1>
+
+  <div class="layout">
+    <aside class="panel">
+      <h2>메뉴 목록</h2>
+      <div class="input-row">
+        <input id="menuInput" type="text" maxlength="30" placeholder="메뉴를 입력하세요">
+        <button id="addBtn" type="button">추가</button>
+      </div>
+      <div class="count" id="count">0 / 10개</div>
+      <div class="menu-grid" id="menuGrid"></div>
+    </aside>
+
+    <main class="roulette-card">
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <canvas id="wheel" width="700" height="700"></canvas>
+      </div>
+      <button id="spinBtn" type="button">🎯 룰렛 돌리기</button>
+      <p class="hint">왼쪽에서 메뉴를 최대 10개까지 추가할 수 있어요.</p>
+    </main>
+  </div>
+</div>
+
+<div class="result-overlay" id="resultOverlay" role="dialog" aria-modal="true">
+  <div class="result-modal">
+    <div class="result-label">🎉 오늘의 야식 당첨!</div>
+    <div id="resultMenu"></div>
+    <button id="againBtn" type="button">다시하기</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const MAX_ITEMS = 10;
+  const defaultMenus = ["치킨", "피자", "떡볶이", "족발", "라면", "햄버거"];
+  let menus = [...defaultMenus];
+  let rotation = 0;
+  let spinning = false;
+
+  const canvas = document.getElementById("wheel");
+  const ctx = canvas.getContext("2d");
+  const input = document.getElementById("menuInput");
+  const addBtn = document.getElementById("addBtn");
+  const grid = document.getElementById("menuGrid");
+  const count = document.getElementById("count");
+  const spinBtn = document.getElementById("spinBtn");
+  const overlay = document.getElementById("resultOverlay");
+  const resultMenu = document.getElementById("resultMenu");
+  const againBtn = document.getElementById("againBtn");
+
+  function renderList() {
+    count.textContent = `${menus.length} / ${MAX_ITEMS}개`;
+    grid.innerHTML = "";
+
+    if (menus.length === 0) {
+      grid.innerHTML = '<div class="empty">메뉴를 추가해주세요.</div>';
+      return;
+    }
+
+    menus.forEach((menu, index) => {
+      const item = document.createElement("div");
+      item.className = "menu-item";
+
+      const name = document.createElement("div");
+      name.className = "menu-name";
+      name.textContent = menu;
+
+      const del = document.createElement("button");
+      del.className = "delete-btn";
+      del.type = "button";
+      del.title = `${menu} 삭제`;
+      del.setAttribute("aria-label", `${menu} 삭제`);
+      del.textContent = "×";
+      del.addEventListener("click", () => {
+        if (spinning) return;
+        menus.splice(index, 1);
+        drawWheel();
+        renderList();
+      });
+
+      item.append(name, del);
+      grid.appendChild(item);
+    });
+  }
+
+  function addMenu() {
+    const value = input.value.trim();
+
+    if (!value) {
+      input.focus();
+      return;
+    }
+
+    if (menus.length >= MAX_ITEMS) {
+      alert("메뉴는 최대 10개까지 추가할 수 있습니다.");
+      return;
+    }
+
+    menus.push(value);
+    input.value = "";
+    renderList();
+    drawWheel();
+    input.focus();
+  }
+
+  function drawWheel() {
+    const size = canvas.width;
+    const center = size / 2;
+    const radius = center - 15;
+
+    ctx.clearRect(0, 0, size, size);
+
+    if (menus.length === 0) {
+      ctx.beginPath();
+      ctx.arc(center, center, radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#f5f5f4";
+      ctx.fill();
+      ctx.strokeStyle = "#d6d3d1";
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      ctx.fillStyle = "#78716c";
+      ctx.font = "bold 30px 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("메뉴를 추가해주세요", center, center);
+      return;
+    }
+
+    const slice = Math.PI * 2 / menus.length;
+    const colors = [
+      "#fb7185", "#fbbf24", "#34d399", "#60a5fa", "#a78bfa",
+      "#f472b6", "#2dd4bf", "#f97316", "#818cf8", "#4ade80"
+    ];
+
+    menus.forEach((menu, i) => {
+      const start = -Math.PI / 2 + i * slice;
+      const end = start + slice;
+
+      ctx.beginPath();
+      ctx.moveTo(center, center);
+      ctx.arc(center, center, radius, start, end);
+      ctx.closePath();
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(center, center);
+      ctx.rotate(start + slice / 2);
+
+      const maxTextWidth = radius * 0.67;
+      let fontSize = menus.length <= 5 ? 30 : menus.length <= 7 ? 24 : 20;
+      ctx.font = `900 ${fontSize}px "Noto Sans KR", "Malgun Gothic", sans-serif`;
+
+      let text = menu;
+      while (ctx.measureText(text).width > maxTextWidth && fontSize > 13) {
+        fontSize--;
+        ctx.font = `900 ${fontSize}px "Noto Sans KR", "Malgun Gothic", sans-serif`;
+      }
+
+      ctx.fillStyle = "#292524";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(255,255,255,.45)";
+      ctx.shadowBlur = 2;
+      ctx.fillText(text, radius - 25, 0);
+      ctx.restore();
+    });
+
+    ctx.beginPath();
+    ctx.arc(center, center, 55, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.strokeStyle = "#e7e5e4";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(center, center, 20, 0, Math.PI * 2);
+    ctx.fillStyle = "#7c3aed";
+    ctx.fill();
+  }
+
+  function spin() {
+    if (spinning || menus.length < 2) {
+      if (menus.length < 2) {
+        alert("룰렛을 돌리려면 메뉴를 2개 이상 추가해주세요.");
+      }
+      return;
+    }
+
+    spinning = true;
+    spinBtn.disabled = true;
+    addBtn.disabled = true;
+
+    const winnerIndex = Math.floor(Math.random() * menus.length);
+    const sliceDeg = 360 / menus.length;
+
+    // 포인터는 위쪽(270도)을 가리킨다.
+    // 선택된 조각의 중앙이 위쪽에 오도록 최종 회전값을 계산한다.
+    const targetDeg = 360 - (winnerIndex * sliceDeg + sliceDeg / 2);
+    const currentMod = ((rotation % 360) + 360) % 360;
+    const delta = ((targetDeg - currentMod) + 360) % 360;
+    const extraTurns = 6 + Math.floor(Math.random() * 3);
+    const finalRotation = rotation + extraTurns * 360 + delta;
+    const startRotation = rotation;
+    const duration = 4500;
+    const startTime = performance.now();
+
+    function easeOut(t) {
+      return 1 - Math.pow(1 - t, 4);
+    }
+
+    function animate(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = easeOut(progress);
+      rotation = startRotation + (finalRotation - startRotation) * eased;
+      canvas.style.transform = `rotate(${rotation}deg)`;
+
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        rotation = finalRotation;
+        setTimeout(() => showResult(menus[winnerIndex]), 250);
+      }
+    }
+
+    requestAnimationFrame(animate);
+  }
+
+  function showResult(menu) {
+    resultMenu.textContent = menu;
+    overlay.classList.add("show");
+  }
+
+  function resetForAgain() {
+    overlay.classList.remove("show");
+    spinning = false;
+    spinBtn.disabled = false;
+    addBtn.disabled = false;
+  }
+
+  addBtn.addEventListener("click", addMenu);
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") addMenu();
+  });
+
+  spinBtn.addEventListener("click", spin);
+  againBtn.addEventListener("click", resetForAgain);
+
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) resetForAgain();
+  });
+
+  renderList();
+  drawWheel();
+})();
+</script>
+</body>
+</html>
